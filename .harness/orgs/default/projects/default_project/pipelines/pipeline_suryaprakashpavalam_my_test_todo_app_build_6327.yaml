@@ -1,0 +1,67 @@
+pipeline:
+  id: pipeline_suryaprakashpavalam_my_test_todo_app_build_6327
+  name: pipeline_suryaprakashpavalam_my_test_todo_app_build_6327
+  stages:
+    - name: Build and Test
+      id: build_and_test
+      runtime: cloud
+      platform:
+        os: linux
+        arch: amd64
+      clone:
+        enabled: true
+      cache:
+        enabled: true
+      steps:
+        - name: Setup Node
+          id: setup_node
+          run:
+            shell: bash
+            download:
+              source: https://nodejs.org/dist/v20.18.0/node-v20.18.0-linux-x64.tar.xz
+              target: /tmp/node.tar.xz
+            script: |-
+              set -e
+              sudo rm -rf /opt/node
+              sudo mkdir -p /opt/node
+              sudo tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1
+              export PATH="/opt/node/bin:${PATH}"
+              node --version | grep -q "^v20\." || { echo "Node version mismatch"; exit 1; }
+              npm --version
+        - name: Install Dependencies
+          id: install_deps
+          run:
+            shell: bash
+            script: |-
+              export PATH="/opt/node/bin:${PATH}"
+              npm ci
+        - name: Build
+          id: build
+          run:
+            shell: bash
+            script: |-
+              export PATH="/opt/node/bin:${PATH}"
+              npm run build
+        - name: Test
+          id: test
+          run:
+            shell: bash
+            script: |-
+              export PATH="/opt/node/bin:${PATH}"
+              export CI=true
+              mkdir -p .harness/reports .harness/coverage
+              npm install --no-save jest-junit
+              JEST_JUNIT_OUTPUT_DIR=.harness/reports JEST_JUNIT_OUTPUT_NAME=junit.xml npm test -- --watchAll=false --ci --reporters=default --reporters=jest-junit --coverage --coverageReporters=lcov --coverageDirectory=.harness/coverage
+            report:
+              type: junit
+              paths:
+                - .harness/reports/junit.xml
+        - name: Upload Coverage
+          id: upload_coverage
+          run:
+            shell: bash
+            script: |-
+              test -s ".harness/coverage/lcov.info"
+              hcli cov upload --file=".harness/coverage/lcov.info"
+  tags:
+    onboarding: "true"
