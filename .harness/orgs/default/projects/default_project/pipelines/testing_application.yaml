@@ -3,6 +3,13 @@ pipeline:
     - steps:
         - run:
             script: echo "hello world"
+        - name: git_clone
+          id: git_clone
+          build:
+            uses: gitCloneAction
+            with:
+              connector: connector_Github_a41b
+              branch: master
         - name: Build_and_Push
           id: Build_and_Push
           build:
